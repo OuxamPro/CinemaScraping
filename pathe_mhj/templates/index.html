@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+
+<title>Cinéma</title>
+<link rel="stylesheet" href="/static/style.css">
+
+</head>
+
+<body>
+
+<h1>Films actuellement au cinéma</h1>
+
+{% for film in films %}
+
+<div class="film">
+
+<h2>{{ film.titre }}</h2>
+
+<img src="{{ film.affiche }}" width="200">
+
+<p>{{ film.synopsis }}</p>
+
+<p>Durée : {{ film.duree }} minutes</p>
+
+<p>Date de sortie : {{ film.date_sortie }}</p>
+
+<a href="/film/{{ loop.index0 }}">Voir détails</a>
+
+</div>
+
+{% endfor %}
+
+</body>
+
+</html>
