@@ -1,38 +1,70 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ film.titre }}</title>
-    <link rel="stylesheet" href="/static/style.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ film.titre }} — CinéScraping</title>
+  <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
 
-<h1>{{ film.titre }}</h1>
+<header class="site-header" role="banner">
+  <span class="logo">Ciné<span>Scraping</span></span>
+</header>
 
-<img src="{{ film.affiche }}" alt="Affiche de {{ film.titre }}" width="300">
+<main class="page-content" id="main-content">
 
-<p>{{ film.synopsis }}</p>
+  <a class="back-link" href="/" aria-label="Retour à la liste des films">
+    ← Retour à l'accueil
+  </a>
 
-<p>Date de sortie : {{ film.date_sortie }}</p>
+  <div class="film-detail" style="margin-top:1.5rem">
 
-<p>Durée : {{ film.duree }} minutes</p>
+    <img
+      class="film-detail__poster"
+      src="{{ film.affiche }}"
+      alt="Affiche de {{ film.titre }}"
+      onerror="this.src='https://via.placeholder.com/300x450?text=No+Image'"
+    >
 
-<h3>Genres</h3>
-<ul>
-    {% for genre in film.genres %}
-    <li>{{ genre }}</li>
-    {% endfor %}
-</ul>
+    <div class="film-detail__info">
 
-<h3>Séances — {{ film.date_seances }}</h3>
-<ul>
-    {% for seance in film.seances %}
-    <li>{{ seance }}</li>
-    {% endfor %}
-</ul>
+      <h1 class="film-detail__title">{{ film.titre }}</h1>
 
-<a href="/">← Retour à l'accueil</a>
+      <div class="film-detail__meta">
+        <span>⏱ <strong>{{ film.duree }} min</strong></span>
+        <span>📅 <strong>{{ film.date_sortie }}</strong></span>
+      </div>
+
+      {% if film.genres %}
+      <div>
+        <p class="film-detail__section-title">Genres</p>
+        <div style="display:flex;flex-wrap:wrap;gap:.4rem">
+          {% for genre in film.genres %}
+          <span class="badge">{{ genre }}</span>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+
+      <div>
+        <p class="film-detail__section-title">Synopsis</p>
+        <p class="film-detail__synopsis">{{ film.synopsis }}</p>
+      </div>
+
+      <div>
+        <p class="film-detail__section-title">Séances — {{ film.date_seances }}</p>
+        <ul class="seances-list" aria-label="Horaires des séances">
+          {% for seance in film.seances %}
+          <li>{{ seance }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+
+    </div>
+  </div>
+
+</main>
 
 </body>
 </html>

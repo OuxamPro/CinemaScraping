@@ -1,29 +1,166 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Cinéma — Films à l'affiche</title>
-    <link rel="stylesheet" href="/static/style.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cinéma Pathé — Films à l'affiche</title>
+  <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
 
-<h1>Films actuellement au cinéma</h1>
+<header class="site-header" role="banner">
+  <span class="logo">Ciné<span>Scraping</span></span>
+</header>
 
-{% if films %}
-    {% for film in films %}
-    <div class="film">
-        <h2>{{ film.titre }}</h2>
-        <img src="{{ film.affiche }}" alt="Affiche de {{ film.titre }}" width="200">
-        <p>{{ film.synopsis }}</p>
-        <p>Durée : {{ film.duree }} minutes</p>
-        <p>Date de sortie : {{ film.date_sortie }}</p>
-        <a href="/film/{{ loop.index0 }}">Voir détails</a>
-    </div>
+<main class="page-content" id="main-content">
+
+  <h1 class="page-title">Films <span>à l'affiche</span></h1>
+
+  {% if films %}
+
+  {# Collecte tous les genres uniques pour les boutons de filtre #}
+  {% set all_genres = [] %}
+  {% for film in films %}
+    {% for g in film.genres %}
+      {% if g not in all_genres %}{% set _ = all_genres.append(g) %}{% endif %}
     {% endfor %}
-{% else %}
+  {% endfor %}
+
+  <div class="filters-bar" role="search">
+    <div class="search-wrap">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="2" aria-hidden="true">
+        <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+      </svg>
+      <input
+        type="search"
+        id="search"
+        placeholder="Rechercher un film…"
+        aria-label="Rechercher un film"
+        autocomplete="off"
+      >
+    </div>
+
+    {% if all_genres %}
+    <div class="genre-filters" role="group" aria-label="Filtrer par genre">
+      <button class="genre-btn active" data-genre="tous" aria-pressed="true">Tous</button>
+      {% for genre in all_genres | sort %}
+      <button class="genre-btn" data-genre="{{ genre }}" aria-pressed="false">{{ genre }}</button>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+
+  <p class="results-count" id="results-count" aria-live="polite"></p>
+
+  <div class="films-grid" id="films-grid" role="list">
+    {% for film in films %}
+    <article
+      class="card"
+      role="listitem"
+      data-titre="{{ film.titre | lower }}"
+      data-genres="{{ film.genres | join(',') | lower }}"
+    >
+      <img
+        class="card__poster"
+        src="{{ film.affiche }}"
+        alt="Affiche de {{ film.titre }}"
+        loading="lazy"
+        onerror="this.src='https://via.placeholder.com/300x450?text=No+Image'"
+      >
+      <div class="card__body">
+        <h2 class="card__title">{{ film.titre }}</h2>
+        <div class="card__meta">
+          <span aria-label="Durée">⏱ {{ film.duree }} min</span>
+          <span aria-label="Date de sortie">📅 {{ film.date_sortie }}</span>
+        </div>
+        {% if film.genres %}
+        <div class="card__genres" aria-label="Genres">
+          {% for genre in film.genres %}
+          <span class="badge">{{ genre }}</span>
+          {% endfor %}
+        </div>
+        {% endif %}
+        <a class="card__link" href="/film/{{ loop.index0 }}" aria-label="Voir les détails de {{ film.titre }}">
+          Voir détails →
+        </a>
+      </div>
+    </article>
+    {% endfor %}
+
+    <div class="empty-state" id="empty-state" hidden aria-live="polite">
+      <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="1.5" aria-hidden="true" style="margin:0 auto;color:var(--text-muted)">
+        <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+      </svg>
+      <p>Aucun film ne correspond à votre recherche.</p>
+    </div>
+  </div>
+
+  {% else %}
+  <div class="empty-state">
     <p>Aucun film disponible pour le moment.</p>
-{% endif %}
+    <p style="margin-top:.5rem;font-size:.85rem;">Lancez <code>python3 scraper.py</code> pour récupérer les données.</p>
+  </div>
+  {% endif %}
+
+</main>
+
+<script>
+(function () {
+  const searchInput   = document.getElementById('search');
+  const genreBtns     = document.querySelectorAll('.genre-btn');
+  const cards         = document.querySelectorAll('.card');
+  const emptyState    = document.getElementById('empty-state');
+  const resultsCount  = document.getElementById('results-count');
+
+  let activeGenre = 'tous';
+  let searchQuery = '';
+
+  function normalise(str) {
+    return str.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  }
+
+  function applyFilters() {
+    let visible = 0;
+
+    cards.forEach(function (card) {
+      const titre  = normalise(card.dataset.titre || '');
+      const genres = normalise(card.dataset.genres || '');
+
+      const matchSearch = searchQuery === '' || titre.includes(normalise(searchQuery));
+      const matchGenre  = activeGenre === 'tous' || genres.split(',').includes(normalise(activeGenre));
+
+      const show = matchSearch && matchGenre;
+      card.hidden = !show;
+      if (show) visible++;
+    });
+
+    emptyState.hidden = visible > 0;
+    resultsCount.textContent = visible + ' film' + (visible > 1 ? 's' : '') + ' affiché' + (visible > 1 ? 's' : '');
+  }
+
+  if (searchInput) {
+    searchInput.addEventListener('input', function () {
+      searchQuery = this.value.trim();
+      applyFilters();
+    });
+  }
+
+  genreBtns.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      activeGenre = this.dataset.genre;
+      genreBtns.forEach(function (b) {
+        b.classList.toggle('active', b.dataset.genre === activeGenre);
+        b.setAttribute('aria-pressed', b.dataset.genre === activeGenre ? 'true' : 'false');
+      });
+      applyFilters();
+    });
+  });
+
+  applyFilters();
+})();
+</script>
 
 </body>
 </html>
