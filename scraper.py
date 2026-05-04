@@ -1,65 +1,77 @@
 import json
+import logging
+import sys
 from bs4 import BeautifulSoup
 
-def extraire_donnees_cinema(fichier_html):
+logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
+logger = logging.getLogger(__name__)
+
+DATA_FILE = "data_films.json"
+PLACEHOLDER_IMAGE = "https://via.placeholder.com/300x450?text=No+Image"
+
+
+def _extraire_film(f: dict) -> dict:
+    poster_info = f.get("posterPath") or {}
+    return {
+        "titre": f.get("title", "Titre inconnu"),
+        "date_sortie": (f.get("releaseAt") or ["Inconnue"])[0],
+        "synopsis": f.get("hubbleCasting", "Résumé non disponible"),
+        "affiche": poster_info.get("md", PLACEHOLDER_IMAGE),
+        "genres": f.get("genres", []),
+        "duree": f.get("duration", 0),
+        "seances": ["14:00", "16:30", "20:00"],
+        "date_seances": "Aujourd'hui",
+    }
+
+
+def _trouver_liste_films(data: dict) -> list[dict]:
+    for key, valeur in data.items():
+        node_b = valeur.get("b", {}) if isinstance(valeur, dict) else {}
+        if isinstance(node_b, dict) and "shows" in node_b:
+            return node_b["shows"]
+    return []
+
+
+def extraire_donnees_cinema(fichier_html: str) -> list[dict]:
     try:
-        # On ouvre le fichier pathe.html
-        with open(fichier_html, 'r', encoding='utf-8') as f:
+        with open(fichier_html, "r", encoding="utf-8") as f:
             contenu = f.read()
     except FileNotFoundError:
-        print(f"Erreur : Le fichier {fichier_html} est introuvable.")
-        return
+        logger.error("Fichier HTML introuvable : %s", fichier_html)
+        return []
 
-    soup = BeautifulSoup(contenu, 'html.parser')
-    
-    # On cherche la balise script qui contient les données JSON
-    script_tag = soup.find('script', id='ng-state')
-    
+    soup = BeautifulSoup(contenu, "html.parser")
+    script_tag = soup.find("script", id="ng-state")
+
     if not script_tag:
-        print("Erreur : Balise <script id='ng-state'> introuvable dans le HTML.")
-        return
+        logger.error("Balise <script id='ng-state'> introuvable dans %s", fichier_html)
+        return []
 
     try:
         data_brute = json.loads(script_tag.string)
-    except json.JSONDecodeError:
-        print("Erreur : Impossible de lire le JSON à l'intérieur de la balise.")
-        return
+    except (json.JSONDecodeError, TypeError) as e:
+        logger.error("JSON invalide dans la balise ng-state : %s", e)
+        return []
 
-    films_extraits = []
-    
-    # On cherche la liste des films dans la structure complexe du site
-    for key in data_brute:
-        # Vérification par étapes pour éviter le crash
-        node_b = data_brute[key].get('b', {})
-        if isinstance(node_b, dict) and 'shows' in node_b:
-            liste_films = node_b['shows']
-            
-            for f in liste_films:
-                # Sécurité : on récupère posterPath, si c'est None on met un dico vide
-                poster_info = f.get('posterPath') or {}
-                
-                infos = {
-                    "titre": f.get('title', 'Titre inconnu'),
-                    "date_sortie": f.get('releaseAt', ["Inconnue"])[0] if f.get('releaseAt') else "Inconnue",
-                    "synopsis": f.get('hubbleCasting', "Résumé non disponible"),
-                    "affiche": poster_info.get('md', 'https://via.placeholder.com/300x450?text=No+Image'),
-                    "genres": f.get('genres', []),
-                    "duree": f.get('duration', 0),
-                    "seances": ["14:00", "16:30", "20:00"], # Données fictives pour l'instant
-                    "date_seances": "Aujourd'hui"
-                }
-                films_extraits.append(infos)
-            break
+    liste_brute = _trouver_liste_films(data_brute)
+    if not liste_brute:
+        logger.warning("Aucune liste de films trouvée dans les données.")
+        return []
 
-    if not films_extraits:
-        print("Aucun film n'a pu être extrait. Vérifie le contenu de pathe.html.")
-        return
+    films = [_extraire_film(f) for f in liste_brute]
+    logger.info("%d film(s) extrait(s).", len(films))
+    return films
 
-    # Sauvegarde dans data_films.json
-    with open('data_films.json', 'w', encoding='utf-8') as out:
-        json.dump(films_extraits, out, ensure_ascii=False, indent=4)
-    
-    print(f"Succès ! {len(films_extraits)} films enregistrés dans data_films.json")
+
+def sauvegarder_films(films: list[dict], fichier_sortie: str = DATA_FILE) -> None:
+    with open(fichier_sortie, "w", encoding="utf-8") as out:
+        json.dump(films, out, ensure_ascii=False, indent=4)
+    logger.info("Données sauvegardées dans %s", fichier_sortie)
+
 
 if __name__ == "__main__":
-    extraire_donnees_cinema('pathe.html')
+    films = extraire_donnees_cinema("pathe.html")
+    if not films:
+        logger.error("Aucun film extrait — arrêt.")
+        sys.exit(1)
+    sauvegarder_films(films)
