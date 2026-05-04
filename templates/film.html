@@ -1,48 +1,140 @@
 <!DOCTYPE html>
-<html>
+<html lang="fr">
 
 <head>
-<title>{{ film.titre }}</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ film.titre if film else "Film" }}</title>
+  <link rel="stylesheet" href="/static/style.css?v=4">
 </head>
 
 <body>
+  <main class="container">
+    {% if film %}
+    <a class="back-link" href="/">← Retour a la liste</a>
 
-<h1>{{ film.titre }}</h1>
+    <section class="detail-card">
+      <img class="detail-poster" src="{{ film.affiche }}" alt="Affiche du film {{ film.titre }}">
+      <div class="detail-content">
+        <h1>{{ film.titre }}</h1>
 
-<img src="{{ film.affiche }}" width="300">
+        <div class="action-row">
+          <button id="favoriteBtn" class="action-btn" type="button">Ajouter aux favoris</button>
+          <button id="shareBtn" class="action-btn" type="button">Partager</button>
+          <a class="action-btn action-link" href="/film/{{ film_id }}/trailer" target="_blank" rel="noopener noreferrer">Bande annonce</a>
+        </div>
 
-<p>{{ film.synopsis }}</p>
+        <p id="shareFeedback" class="feedback" aria-live="polite"></p>
 
-<p>Date sortie : {{ film.date_sortie }}</p>
+        <p id="synopsisText" class="detail-synopsis collapsed">{{ film.synopsis }}</p>
+        <button id="toggleSynopsisBtn" class="toggle-link" type="button">Voir plus</button>
 
-<p>Durée : {{ film.duree }} minutes</p>
+        <div class="meta">
+          <span>Date de sortie : {{ film.date_sortie }}</span>
+          <span>Duree : {{ film.duree }} minutes</span>
+        </div>
 
-<h3>Genres</h3>
+        <div class="detail-nav">
+          {% if prev_id is not none %}
+          <a class="ghost-btn" href="/film/{{ prev_id }}">Film precedent</a>
+          {% else %}
+          <span class="ghost-btn disabled">Film precedent</span>
+          {% endif %}
+          {% if next_id is not none %}
+          <a class="ghost-btn" href="/film/{{ next_id }}">Film suivant</a>
+          {% else %}
+          <span class="ghost-btn disabled">Film suivant</span>
+          {% endif %}
+        </div>
 
-<ul>
+        <h3>Genres</h3>
+        <ul class="badge-list">
+          {% for genre in film.genres %}
+          <li class="badge">{{ genre }}</li>
+          {% endfor %}
+        </ul>
 
-{% for genre in film.genres %}
+        <h3>Seances</h3>
+        <ul class="session-list">
+          {% for s in film.seances %}
+          <li>{{ s }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </section>
+    {% else %}
+    <section class="detail-card">
+      <div class="detail-content">
+        <h1>Film introuvable</h1>
+        <p class="detail-synopsis">Le film demande n'existe pas dans la liste actuelle.</p>
+        <a class="btn" href="/">Retour a l'accueil</a>
+      </div>
+    </section>
+    {% endif %}
+  </main>
 
-<li>{{ genre }}</li>
+  {% if film %}
+  <script>
+    const filmTitle = "{{ film.titre|escape }}";
+    const filmId = "{{ film_id }}";
+    const favoriteBtn = document.getElementById("favoriteBtn");
+    const shareBtn = document.getElementById("shareBtn");
+    const shareFeedback = document.getElementById("shareFeedback");
+    const synopsisText = document.getElementById("synopsisText");
+    const toggleSynopsisBtn = document.getElementById("toggleSynopsisBtn");
+    const favoritesKey = "cinema_favorites";
 
-{% endfor %}
+    function readFavorites() {
+      try {
+        return JSON.parse(localStorage.getItem(favoritesKey) || "[]");
+      } catch (_) {
+        return [];
+      }
+    }
+    function saveFavorites(items) {
+      localStorage.setItem(favoritesKey, JSON.stringify(items));
+    }
+    function isFavorite() {
+      return readFavorites().includes(filmId);
+    }
+    function syncFavoriteLabel() {
+      favoriteBtn.textContent = isFavorite() ? "Retirer des favoris" : "Ajouter aux favoris";
+    }
 
-</ul>
+    favoriteBtn.addEventListener("click", () => {
+      const favorites = readFavorites();
+      const idx = favorites.indexOf(filmId);
+      if (idx === -1) favorites.push(filmId);
+      else favorites.splice(idx, 1);
+      saveFavorites(favorites);
+      syncFavoriteLabel();
+      shareFeedback.textContent = idx === -1 ? "Ajoute aux favoris" : "Retire des favoris";
+    });
 
-<h3>Séances</h3>
+    shareBtn.addEventListener("click", async () => {
+      const url = window.location.href;
+      const text = "Regarde ce film : " + filmTitle;
+      try {
+        if (navigator.share) {
+          await navigator.share({ title: filmTitle, text, url });
+          shareFeedback.textContent = "Lien partage";
+          return;
+        }
+        await navigator.clipboard.writeText(url);
+        shareFeedback.textContent = "Lien copie dans le presse-papiers";
+      } catch (_) {
+        shareFeedback.textContent = "Partage non disponible";
+      }
+    });
 
-<ul>
+    toggleSynopsisBtn.addEventListener("click", () => {
+      const collapsed = synopsisText.classList.toggle("collapsed");
+      toggleSynopsisBtn.textContent = collapsed ? "Voir plus" : "Voir moins";
+    });
 
-{% for s in film.seances %}
-
-<li>{{ s }}</li>
-
-{% endfor %}
-
-</ul>
-
-<a href="/">Retour</a>
-
+    syncFavoriteLabel();
+  </script>
+  {% endif %}
 </body>
 
 </html>

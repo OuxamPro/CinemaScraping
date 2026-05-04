@@ -1,36 +1,160 @@
 <!DOCTYPE html>
-<html>
+<html lang="fr">
 
 <head>
-
-<title>Cinéma</title>
-<link rel="stylesheet" href="/static/style.css">
-
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cinema - A l'affiche</title>
+  <link rel="stylesheet" href="/static/style.css?v=4">
 </head>
 
 <body>
+  <main class="container">
+    <header class="hero">
+      <p class="eyebrow">CinemaScraping</p>
+      <h1>Films actuellement au cinema</h1>
+      <p class="subtitle">Explore les sorties du moment et ouvre chaque fiche pour voir les details.</p>
+    </header>
 
-<h1>Films actuellement au cinéma</h1>
+    <section class="toolbar">
+      <input id="searchInput" class="search-input" type="text" placeholder="Rechercher un film..." aria-label="Rechercher un film">
+      <select id="genreFilter" class="toolbar-select" aria-label="Filtrer par genre">
+        <option value="">Tous les genres</option>
+      </select>
+      <select id="durationFilter" class="toolbar-select" aria-label="Filtrer par duree">
+        <option value="">Toutes les durees</option>
+        <option value="short">Moins de 90 min</option>
+        <option value="medium">90 a 120 min</option>
+        <option value="long">Plus de 120 min</option>
+      </select>
+      <select id="sortSelect" class="toolbar-select" aria-label="Trier les films">
+        <option value="default">Tri par defaut</option>
+        <option value="title-asc">Titre A-Z</option>
+        <option value="duration-asc">Duree croissante</option>
+        <option value="duration-desc">Duree decroissante</option>
+      </select>
+      <button id="resetFiltersBtn" class="ghost-filter-btn" type="button">Reset filtres</button>
+      <p id="filmCount" class="count-label"></p>
+    </section>
 
-{% for film in films %}
+    <section id="filmGrid" class="film-grid">
+      {% for film in films %}
+      <article
+        class="film-card"
+        data-title="{{ film.titre|lower }}"
+        data-duration="{{ film.duree if film.duree is not none else 0 }}"
+        data-genres="{% if film.genres %}{{ film.genres|join('|')|lower }}{% endif %}"
+        data-index="{{ loop.index0 }}"
+      >
+        <img class="poster" src="{{ film.affiche }}" alt="Affiche du film {{ film.titre }}">
+        <div class="film-content">
+          <h2>{{ film.titre }}</h2>
+          <p class="synopsis">{{ film.synopsis }}</p>
+          <div class="meta">
+            <span>Duree : {{ film.duree }} min</span>
+            <span>Sortie : {{ film.date_sortie }}</span>
+          </div>
+          <a class="btn" href="/film/{{ loop.index0 }}">Voir details</a>
+        </div>
+      </article>
+      {% endfor %}
+    </section>
+  </main>
 
-<div class="film">
+  <script>
+    const searchInput = document.getElementById("searchInput");
+    const genreFilter = document.getElementById("genreFilter");
+    const durationFilter = document.getElementById("durationFilter");
+    const sortSelect = document.getElementById("sortSelect");
+    const resetFiltersBtn = document.getElementById("resetFiltersBtn");
+    const filmGrid = document.getElementById("filmGrid");
+    const cards = Array.from(document.querySelectorAll(".film-card"));
+    const filmCount = document.getElementById("filmCount");
 
-<h2>{{ film.titre }}</h2>
+    function normalizeNumber(value) {
+      const parsed = Number(value);
+      return Number.isFinite(parsed) ? parsed : 0;
+    }
 
-<img src="{{ film.affiche }}" width="200">
+    function populateGenres() {
+      const set = new Set();
+      cards.forEach((card) => {
+        const raw = card.dataset.genres || "";
+        raw.split("|").map((g) => g.trim()).filter(Boolean).forEach((g) => set.add(g));
+      });
+      Array.from(set)
+        .sort((a, b) => a.localeCompare(b, "fr"))
+        .forEach((genre) => {
+          const option = document.createElement("option");
+          option.value = genre;
+          option.textContent = genre.charAt(0).toUpperCase() + genre.slice(1);
+          genreFilter.appendChild(option);
+        });
+    }
 
-<p>{{ film.synopsis }}</p>
+    function passDurationFilter(duration, selected) {
+      if (!selected) return true;
+      if (selected === "short") return duration < 90;
+      if (selected === "medium") return duration >= 90 && duration <= 120;
+      if (selected === "long") return duration > 120;
+      return true;
+    }
 
-<p>Durée : {{ film.duree }} minutes</p>
+    function sortCards(order) {
+      const sorted = [...cards].sort((a, b) => {
+        const titleA = (a.dataset.title || "").trim();
+        const titleB = (b.dataset.title || "").trim();
+        const durA = normalizeNumber(a.dataset.duration);
+        const durB = normalizeNumber(b.dataset.duration);
+        const indexA = normalizeNumber(a.dataset.index);
+        const indexB = normalizeNumber(b.dataset.index);
 
-<p>Date de sortie : {{ film.date_sortie }}</p>
+        if (order === "title-asc") return titleA.localeCompare(titleB, "fr");
+        if (order === "duration-asc") return durA - durB;
+        if (order === "duration-desc") return durB - durA;
+        return indexA - indexB;
+      });
+      sorted.forEach((card) => filmGrid.appendChild(card));
+    }
 
-<a href="/film/{{ loop.index0 }}">Voir détails</a>
+    function updateFilms() {
+      const term = searchInput.value.trim().toLowerCase();
+      const selectedGenre = genreFilter.value;
+      const selectedDuration = durationFilter.value;
+      const selectedSort = sortSelect.value;
+      let visible = 0;
 
-</div>
+      sortCards(selectedSort);
 
-{% endfor %}
+      cards.forEach((card) => {
+        const title = card.dataset.title || "";
+        const genres = (card.dataset.genres || "").split("|");
+        const duration = normalizeNumber(card.dataset.duration);
+        const matchesSearch = title.includes(term);
+        const matchesGenre = !selectedGenre || genres.includes(selectedGenre);
+        const matchesDuration = passDurationFilter(duration, selectedDuration);
+        const matches = matchesSearch && matchesGenre && matchesDuration;
+        card.style.display = matches ? "grid" : "none";
+        if (matches) visible += 1;
+      });
+      filmCount.textContent = visible + " film(s) affiche(s)";
+    }
+
+    resetFiltersBtn.addEventListener("click", () => {
+      searchInput.value = "";
+      genreFilter.value = "";
+      durationFilter.value = "";
+      sortSelect.value = "default";
+      updateFilms();
+    });
+
+    searchInput.addEventListener("input", updateFilms);
+    genreFilter.addEventListener("change", updateFilms);
+    durationFilter.addEventListener("change", updateFilms);
+    sortSelect.addEventListener("change", updateFilms);
+    populateGenres();
+    updateFilms();
+  </script>
 
 </body>
 
