@@ -1,14 +1,25 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Page introuvable</title>
-    <link rel="stylesheet" href="/static/style.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Page introuvable — CinéScraping</title>
+  <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-    <h1>Film introuvable (404)</h1>
-    <p>Ce film n'existe pas ou l'identifiant est invalide.</p>
-    <a href="/">Retour à l'accueil</a>
+
+<header class="site-header" role="banner">
+  <span class="logo">Ciné<span>Scraping</span></span>
+</header>
+
+<main class="page-content">
+  <div class="error-page">
+    <p class="error-page__code">404</p>
+    <h1 class="error-page__title">Film introuvable</h1>
+    <p class="error-page__desc">Ce film n'existe pas ou l'identifiant est invalide.</p>
+    <a href="/" class="card__link" style="margin-top:1rem;display:inline-block">← Retour à l'accueil</a>
+  </div>
+</main>
+
 </body>
 </html>
